@@ -1,5 +1,6 @@
 #include "variables.h"
 
+
 // поиск переменной по имени
 VAR_MES var_find_name(vars_t* const vrs, const char* const vr_name, int* const vr_id) {
     for (int i = 0; i < VAR_MAX; i++) {

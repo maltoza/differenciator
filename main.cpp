@@ -1,14 +1,20 @@
-#include "./tree_expr/tree.h"
+#include "./diff/diff.h"
 
 int main() { 
-    char filename[LINE_LEN];
-    tree_t* tr;
+    char filename[LINE_LEN] = "./diff/func.pst";
+    diff_t* df;
     printf("Start...\n");
     // ctor дерева
-    tree_ctor(&tr);
+    diff_ctor(&df);
+
+    // чтение дерева из файла
+    diff_rd(df, filename);
+
+    // дифференцирование
+    diff_diff(df);
 
     // dtor дерева
-    tree_dtor(&tr);
+    diff_dtor(&df);
 
     printf("...End\n");
 

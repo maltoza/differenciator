@@ -132,7 +132,6 @@ TREE_MES tree_delete(tree_t* tr, node_t* node) {
 /* вставка элемента в дерево
 tr - указатель на структуру дерева
 val - узел: значение
-node_type - узел: тип значения в узле
 nd - узел: родитель
 br_ind - индекс перемещаемой ветки родителя
 to_br_ind - узел: индекс переносимой ветки 
@@ -242,9 +241,9 @@ TREE_MES tree_get_graph(tree_t* tr, char* filename_img) {
 TREE_MES tree_gv_print_node(tree_t* tr, FILE* file_gv, node_t* node) {
     size_t n = 0;
     // цвет узла
-    char clr[LINE_LEN];
-    char tp[LINE_LEN];
-    char vl[LINE_LEN];
+    char clr[WORD_LEN];
+    char tp[WORD_LEN];
+    char vl[WORD_LEN];
     for (int i = 0; i < TREE_BRANCH_COUNT; i++) {
         if (node->branch_ptr[i] == NULL) n++;
     }
@@ -272,26 +271,26 @@ TREE_MES tree_gv_print_node(tree_t* tr, FILE* file_gv, node_t* node) {
     if(node->elem.type == TREE_NODE_T_OP) {
         switch(node->elem.val.val_op) {
             case '+':
-                strcpy_s(vl, LINE_LEN, "+");
+                strcpy_s(vl, WORD_LEN, "+");
                 break;
             case '-':
-                strcpy_s(vl, LINE_LEN, "-");
+                strcpy_s(vl, WORD_LEN, "-");
                 break;
             case '*':
-                strcpy_s(vl, LINE_LEN, "*");
+                strcpy_s(vl, WORD_LEN, "*");
                 break;
             case ':':
-                strcpy_s(vl, LINE_LEN, ":");
+                strcpy_s(vl, WORD_LEN, ":");
                 break;
             case '^':
-                strcpy_s(vl, LINE_LEN, "^");
+                strcpy_s(vl, WORD_LEN, "^");
                 break;
             default:
                 RETURN_ERROR(TREE_MES_NODE_T_INVAL);
                 break;
         }
     } else if (node->elem.type == TREE_NODE_T_VAR) {
-        ;
+        strcpy_s(vl, WORD_LEN, tr->vrs.vr[node->elem.val.val_var_id].name);
     } else {
         snprintf(vl, sizeof(node->elem.val.val_num), "%.6f", node->elem.val.val_num);
     }
@@ -327,3 +326,15 @@ TREE_MES tree_gv_print_edges(tree_t* tr, FILE* file_gv, node_t* node) {
     return TREE_MES_OK;
 }
 
+// копия поддерева
+TREE_MES tree_copy_subtree(tree_t* tr_dst, node_t* node_dst, tree_t* tr_src, node_t* node_src) {
+    node_t* new_node;
+    for (int i = 0; i < TREE_BRANCH_COUNT; i++) {
+        if (node_src->branch_ptr[i] != NULL) {
+            tree_insert(tr_dst, &(node_src->branch_ptr[i]->elem), node_dst, i, 0, &new_node);
+            tree_copy_subtree(tr_dst, node_dst->branch_ptr[i], tr_src, node_src->branch_ptr[i]);
+        }
+    }
+
+    return TREE_MES_OK;
+}

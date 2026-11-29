@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define WORD_LEN 10
+#define WORD_LEN 30
 #define VAR_MAX 5
 
 enum VAR_MES {
