@@ -270,21 +270,34 @@ TREE_MES tree_gv_print_node(tree_t* tr, FILE* file_gv, node_t* node) {
     // получение значения
     if(node->elem.type == TREE_NODE_T_OP) {
         switch(node->elem.val.val_op) {
-            case '+':
+            case TREE_NODE_OP_ADD:
                 strcpy_s(vl, WORD_LEN, "+");
                 break;
-            case '-':
+            case TREE_NODE_OP_SUB:
                 strcpy_s(vl, WORD_LEN, "-");
                 break;
-            case '*':
+            case TREE_NODE_OP_MUL:
                 strcpy_s(vl, WORD_LEN, "*");
                 break;
-            case ':':
+            case TREE_NODE_OP_DIV:
                 strcpy_s(vl, WORD_LEN, ":");
                 break;
-            case '^':
+            case TREE_NODE_OP_POW:
                 strcpy_s(vl, WORD_LEN, "^");
                 break;
+            case TREE_NODE_OP_COS:
+                strcpy_s(vl, WORD_LEN, "cos");
+                break;
+            case TREE_NODE_OP_SIN:
+                strcpy_s(vl, WORD_LEN, "sin");
+                break;
+            case TREE_NODE_OP_TG:
+                strcpy_s(vl, WORD_LEN, "tan");
+                break;
+            case TREE_NODE_OP_CTG:
+                strcpy_s(vl, WORD_LEN, "ctan");
+                break;
+                    
             default:
                 RETURN_ERROR(TREE_MES_NODE_T_INVAL);
                 break;

@@ -25,14 +25,26 @@ enum TREE_MES {
     TREE_MES_NODE_T_INVAL,
 };
 
-typedef enum TREE_NODE_T {
+typedef enum {
     TREE_NODE_T_OP = 0,
     TREE_NODE_T_VAR,
     TREE_NODE_T_NUM
 } tree_node_type_t;
 
+typedef enum {
+    TREE_NODE_OP_ADD,
+    TREE_NODE_OP_SUB,
+    TREE_NODE_OP_DIV,
+    TREE_NODE_OP_MUL,
+    TREE_NODE_OP_POW,
+    TREE_NODE_OP_COS,
+    TREE_NODE_OP_SIN,
+    TREE_NODE_OP_TG,
+    TREE_NODE_OP_CTG,
+} tree_node_op;
+
 typedef union {
-    char val_op;
+    tree_node_op val_op;
     double val_num;
     int val_var_id;
 } tree_node_val_t;
