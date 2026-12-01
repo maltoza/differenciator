@@ -14,6 +14,7 @@ enum DIFF_MES {
 struct diff_t {
     tree_t* tr_expr;
     tree_t* tr_diff;
+    int id_diff;
 };
 
 DIFF_MES diff_ctor(diff_t** df);

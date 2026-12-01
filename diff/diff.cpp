@@ -1,7 +1,7 @@
 #include "diff.h"
 
 DIFF_MES diff_rd_recurs(diff_t* const df, FILE* const file, node_t* node, size_t br_ind);
-DIFF_MES diff_diff_recurs(diff_t* df, node_t* node);
+DIFF_MES diff_diff_recurs(diff_t* const df, const node_t* const node_expr, node_t* const node_diff, const int br_ind);
 
 // ctor дифференциатора
 DIFF_MES diff_ctor(diff_t** df) {
@@ -117,12 +117,64 @@ DIFF_MES diff_copy(diff_t* df) {
 
 // дифференцирование дерева diff
 DIFF_MES diff_diff(diff_t* df) {
-    diff_copy(df);
-    diff_diff_recurs(df, df->tr_diff->head);
+    //diff_copy(df);
+    // копирование массива переменных
+    memcpy(&(df->tr_diff->vrs), &(df->tr_expr->vrs), sizeof(vars_t));
+    diff_diff_recurs(df, df->tr_expr->head, df->tr_diff->head, 0);
 
     return DIFF_MES_OK;
 }
 
+// рекурсивный обход дерева expr и создание дерева diff
+DIFF_MES diff_diff_recurs(diff_t* const df, const node_t* const node_expr, node_t* const node_diff, const int br_ind) {
+    node_t* new_root;
+    node_t* new_root_left;
+    node_t* new_root_right;
+    node_elem_t tmp;
+    if (node_expr->elem.type == TREE_NODE_T_OP) {
+        switch (node_expr->elem.val.val_op) {
+            case '+': case '-':
+                tree_insert(df->tr_diff, &(node_expr->elem), node_diff, br_ind, 0, &new_root);
+                diff_diff_recurs(df, node_expr->branch_ptr[0], new_root, 0);
+                diff_diff_recurs(df, node_expr->branch_ptr[1], new_root, 1);
+                break;
+            case '*':
+                tmp.type = TREE_NODE_T_OP;
+                tmp.val.val_op = '+';
+                tree_insert(df->tr_diff, &tmp, node_diff, br_ind, 0, &new_root);
+                tmp.val.val_op = '*';
+                tree_insert(df->tr_diff, &tmp, new_root, 0, 0, &new_root_left);
+
+                diff_diff_recurs(df, node_expr->branch_ptr[0], new_root_left, 0);
+                tree_insert(df->tr_diff, &(node_expr->branch_ptr[1]->elem), new_root_left, 1, 0, NULL);
+                tree_copy_subtree(df->tr_diff, new_root_left->branch_ptr[1], df->tr_expr, node_expr->branch_ptr[1]);
+                
+                tree_insert(df->tr_diff, &tmp, new_root, 1, 0, &new_root_right);
+                tree_insert(df->tr_diff, &(node_expr->branch_ptr[0]->elem), new_root_right, 0, 0, NULL);
+                tree_copy_subtree(df->tr_diff, new_root_right->branch_ptr[0], df->tr_expr, node_expr->branch_ptr[0]);
+                diff_diff_recurs(df, node_expr->branch_ptr[1], new_root_right, 1);
+                break;
+            default:
+                break;
+        }
+    } else if (node_expr->elem.type == TREE_NODE_T_VAR && node_expr->elem.val.val_var_id == df->id_diff) {
+        tmp.type = TREE_NODE_T_NUM;
+        tmp.val.val_num = 1;
+        tree_insert(df->tr_diff, &tmp, node_diff, br_ind, 0, &new_root);
+    } else {
+        node_elem_t tmp;
+        tmp.type = TREE_NODE_T_NUM;
+        tmp.val.val_num = 0;
+        tree_insert(df->tr_diff, &tmp, node_diff, br_ind, 0, &new_root);
+    }
+    // обработка производной, 3 случая
+
+    return DIFF_MES_OK;
+}
+
+
+
+/*
 // рекурсивный обход дерева diff
 DIFF_MES diff_diff_recurs(diff_t* df, node_t* node) {
     int count = 0;
@@ -152,3 +204,4 @@ DIFF_MES diff_diff_recurs(diff_t* df, node_t* node) {
 
     return DIFF_MES_OK;
 }
+    */

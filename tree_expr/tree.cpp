@@ -174,8 +174,8 @@ TREE_MES tree_insert(tree_t* const tr, const node_elem_t* const val, node_t* con
             nd->branch_ptr[br_ind] = node_temp;
         }
     }
-    
-    *new_node = node_temp;
+
+    if (new_node != NULL) *new_node = node_temp;
     tr->num_elems += 1;
 
     TREE_ASSERT(tr);
@@ -327,6 +327,12 @@ TREE_MES tree_gv_print_edges(tree_t* tr, FILE* file_gv, node_t* node) {
 }
 
 // копия поддерева
+/*
+    tr_dst - указатель на дерево назначения
+    node_dst - указатель на корневой узел (не NULL)
+    tr_src - указатель на дерево источник
+    node_src - указатель на узел источник
+    */
 TREE_MES tree_copy_subtree(tree_t* tr_dst, node_t* node_dst, tree_t* tr_src, node_t* node_src) {
     node_t* new_node;
     for (int i = 0; i < TREE_BRANCH_COUNT; i++) {
