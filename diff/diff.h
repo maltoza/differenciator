@@ -2,6 +2,7 @@
 #define DIFF_H
 
 #include <math.h>
+#include "../error.h"
 #include "../tree_expr/tree.h"
 
 // сообщения дифференциатора
@@ -11,6 +12,7 @@ enum DIFF_MES {
     DIFF_MES_BRANCH_IND_INVAL,
     DIFF_MES_STR_INVAL,
     DIFF_MES_OP_INVAL,
+    DIFF_MES_MEMALLOC_ERROR,
 };
 
 struct diff_t {

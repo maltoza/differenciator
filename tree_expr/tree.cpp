@@ -105,7 +105,6 @@ TREE_MES tree_dtor(tree_t** tr) {
 TREE_MES tree_delete(tree_t* tr, node_t* node) {
     assert(tr != NULL);
     assert(node != NULL);
-
     // рекурсивный вызов
     for (size_t i = 0; i < TREE_BRANCH_COUNT; i++) {
         if (node->branch_ptr[i] != NULL) {
@@ -125,7 +124,7 @@ TREE_MES tree_delete(tree_t* tr, node_t* node) {
     node->root_ptr = NULL;
     // освобождение памяти node
     free(node);
-
+    TREE_ASSERT(tr);
     return TREE_MES_OK;
 }
 
@@ -327,12 +326,14 @@ TREE_MES tree_gv_print_node(tree_t* tr, FILE* file_gv, node_t* node) {
 }
 
 TREE_MES tree_gv_print_edges(tree_t* tr, FILE* file_gv, node_t* node) {
-    for (size_t i = 0; i < TREE_BRANCH_COUNT; i++) {
-        if (node->branch_ptr[i] != NULL) {
-            fprintf(file_gv, "node%p -> node%p;\n", 
-                node, 
-                node->branch_ptr[i]);
-            tree_gv_print_edges(tr, file_gv, node->branch_ptr[i]);
+    if (node != NULL) {
+        for (size_t i = 0; i < TREE_BRANCH_COUNT; i++) {
+            if (node->branch_ptr[i] != NULL) {
+                fprintf(file_gv, "node%p -> node%p;\n", 
+                    node, 
+                    node->branch_ptr[i]);
+                tree_gv_print_edges(tr, file_gv, node->branch_ptr[i]);
+            }
         }
     }
 
@@ -357,3 +358,4 @@ TREE_MES tree_copy_subtree(tree_t* tr_dst, node_t* node_dst, tree_t* tr_src, nod
 
     return TREE_MES_OK;
 }
+

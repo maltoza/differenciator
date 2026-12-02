@@ -1,8 +1,19 @@
 #include "diff.h"
 
+#define DIF(df, node_expr) diff_diff_recurs(df, node_expr)
+#define L(node_expr) node_expr->branch_ptr[0]
+#define R(node_expr) node_expr->branch_ptr[1]
+#define CL(node_expr) copy_node(node_expr->branch_ptr[0])
+#define CR(node_expr) copy_node(node_expr->branch_ptr[1])
+#define ADD(left, right) new_node_op(TREE_NODE_OP_ADD, left, right)
+#define MUL(left, right) new_node_op(TREE_NODE_OP_MUL, left, right)
+
+
 DIFF_MES diff_rd_recurs(diff_t* const df, FILE* const file, node_t* node, size_t br_ind);
-DIFF_MES diff_diff_recurs(diff_t* const df, const node_t* const node_expr, node_t* const node_diff, const int br_ind);
+node_t* diff_diff_recurs(diff_t* df, const node_t* const node_expr);
 DIFF_MES diff_wr_recurs(diff_t* df, FILE* file, node_t* node);
+node_t* new_node_op(tree_node_op op, node_t* left, node_t* right);
+node_t* copy_node(node_t* node);
 
 // ctor дифференциатора
 DIFF_MES diff_ctor(diff_t** df) {
@@ -120,11 +131,52 @@ DIFF_MES diff_diff(diff_t* df) {
     //diff_copy(df);
     // копирование массива переменных
     memcpy(&(df->tr_diff->vrs), &(df->tr_expr->vrs), sizeof(vars_t));
-    diff_diff_recurs(df, df->tr_expr->head, df->tr_diff->head, 0);
+    df->tr_diff->head = diff_diff_recurs(df, df->tr_expr->head);
+    df->tr_diff->head->root_ptr = NULL;
 
     return DIFF_MES_OK;
 }
 
+
+node_t* diff_diff_recurs(diff_t* df, const node_t* const node_expr) {
+    node_t* new_node;
+    if (node_expr->elem.type == TREE_NODE_T_OP) {
+        switch (node_expr->elem.val.val_op) {
+            case TREE_NODE_OP_ADD:
+                new_node = ADD(DIF(df, L(node_expr)), DIF(df, R(node_expr)));
+                df->tr_diff->num_elems += 1;
+                break;
+            case TREE_NODE_OP_MUL:
+                new_node = ADD(MUL(DIF(df, L(node_expr)), CR(node_expr)), MUL(CL(node_expr), DIF(df, R(node_expr))));
+                df->tr_diff->num_elems += 3;
+                break;
+            default:
+                break;
+        }
+    } else if (node_expr->elem.type == TREE_NODE_T_VAR && node_expr->elem.val.val_var_id == df->id_diff) {
+        new_node = (node_t*)calloc(1, sizeof(node_t));
+        if (new_node == NULL) printf("%s:%d error (%d) %s\n", __FILE__,  __LINE__, DIFF_MES_MEMALLOC_ERROR, __FUNCTION__);
+        new_node->root_ptr = NULL;
+        new_node->elem.type = TREE_NODE_T_NUM;
+        new_node->elem.val.val_num = 1;
+        new_node->branch_ptr[0] = NULL;
+        new_node->branch_ptr[1] = NULL;
+        df->tr_diff->num_elems += 1;
+    } else {
+        new_node = (node_t*)calloc(1, sizeof(node_t));
+        if (new_node == NULL) printf("%s:%d error (%d) %s\n", __FILE__,  __LINE__, DIFF_MES_MEMALLOC_ERROR, __FUNCTION__);
+        new_node->root_ptr = NULL;
+        new_node->elem.type = TREE_NODE_T_NUM;
+        new_node->elem.val.val_num = 0;
+        new_node->branch_ptr[0] = NULL;
+        new_node->branch_ptr[1] = NULL;
+        df->tr_diff->num_elems += 1;
+    }
+
+    return new_node;
+}
+
+/*
 // рекурсивный обход дерева expr и создание дерева diff
 DIFF_MES diff_diff_recurs(diff_t* const df, const node_t* const node_expr, node_t* const node_diff, const int br_ind) {
     node_t* new_root;
@@ -134,11 +186,16 @@ DIFF_MES diff_diff_recurs(diff_t* const df, const node_t* const node_expr, node_
     if (node_expr->elem.type == TREE_NODE_T_OP) {
         switch (node_expr->elem.val.val_op) {
             case TREE_NODE_OP_ADD: case TREE_NODE_OP_SUB:
+
+                
                 tree_insert(df->tr_diff, &(node_expr->elem), node_diff, br_ind, 0, &new_root);
                 diff_diff_recurs(df, node_expr->branch_ptr[0], new_root, 0);
                 diff_diff_recurs(df, node_expr->branch_ptr[1], new_root, 1);
                 break;
+                
             case TREE_NODE_OP_MUL:
+
+            
                 tmp.type = TREE_NODE_T_OP;
                 tmp.val.val_op = TREE_NODE_OP_ADD;
                 tree_insert(df->tr_diff, &tmp, node_diff, br_ind, 0, &new_root);
@@ -154,6 +211,7 @@ DIFF_MES diff_diff_recurs(diff_t* const df, const node_t* const node_expr, node_
                 tree_copy_subtree(df->tr_diff, new_root_right->branch_ptr[0], df->tr_expr, node_expr->branch_ptr[0]);
                 diff_diff_recurs(df, node_expr->branch_ptr[1], new_root_right, 1);
                 break;
+            
             case TREE_NODE_OP_COS:
                 tmp.type = TREE_NODE_T_OP;
                 tmp.val.val_op = TREE_NODE_OP_MUL;
@@ -192,6 +250,8 @@ DIFF_MES diff_diff_recurs(diff_t* const df, const node_t* const node_expr, node_
     return DIFF_MES_OK;
 }
 
+*/
+
 
 // запись дерева
 DIFF_MES diff_wr(diff_t* df, char* filename) {
@@ -221,7 +281,38 @@ DIFF_MES diff_wr_recurs(diff_t* df, FILE* file, node_t* node) {
     return DIFF_MES_OK;
 }
 
+// создание нового узла операции
+node_t* new_node_op(tree_node_op op, node_t* left, node_t* right) {
+    node_t* new_node = (node_t*)calloc(1, sizeof(node_t));
+    if (new_node == NULL) printf("%s:%d error (%d) %s\n", __FILE__,  __LINE__, DIFF_MES_MEMALLOC_ERROR, __FUNCTION__);
+    new_node->root_ptr = NULL;
+    new_node->elem.type = TREE_NODE_T_OP;
+    new_node->elem.val.val_op = op;
+    new_node->branch_ptr[0] = left;
+    left->root_ptr = new_node;
+    new_node->branch_ptr[1] = right;
+    right->root_ptr = new_node;
 
+    return new_node;
+}
+
+node_t* copy_node(node_t* node) {
+    if (node == NULL) return NULL;
+    node_t* new_node = (node_t*)calloc(1, sizeof(node));
+    new_node->elem.type = node->elem.type;
+    new_node->elem.val = node->elem.val;
+    new_node->root_ptr = NULL;
+    new_node->branch_ptr[0] = copy_node(node->branch_ptr[0]);
+    new_node->branch_ptr[1] = copy_node(node->branch_ptr[1]);
+    if (node->branch_ptr[0] != NULL) {
+        new_node->branch_ptr[0]->root_ptr = node;
+    }
+    if (node->branch_ptr[1] != NULL) {
+        new_node->branch_ptr[1]->root_ptr = node;
+    }
+
+    return new_node;
+}
 
 
 /*
@@ -258,3 +349,10 @@ DIFF_MES diff_tree_write_recurs(diff_t* df, node_t* node) {
     return DIFF_MES_OK;
 }
  */
+// свертка
+// функции
+// define'ы
+ // TODO light dump 
+ // выбор переменной
+ // подставление значений в переменную
+ // 
