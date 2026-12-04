@@ -77,7 +77,7 @@ struct tree_t {
 TREE_MES tree_ctor(tree_t** tr);
 TREE_MES tree_dtor(tree_t** tr);
 TREE_MES tree_insert(tree_t* const tr, const node_elem_t* const val, node_t* const nd, size_t br_ind, size_t to_br_ind, node_t** const new_node);
-TREE_MES tree_delete(tree_t* tr, node_t* node);
+TREE_MES tree_delete(tree_t* tr, node_t** node);
 TREE_MES tree_get_graph(tree_t* tr, char* filename_png);
 TREE_MES tree_find_node(tree_t* tr, node_elem_t* val, node_t* nd, node_t** res);
 TREE_MES tree_copy_subtree(tree_t* tr_dst, node_t* node_dst, tree_t* tr_src, node_t* node_src);

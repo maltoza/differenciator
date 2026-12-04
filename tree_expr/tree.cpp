@@ -6,11 +6,18 @@
     #define TREE_ASSERT(tree_ptr) 
 #endif
 
+#ifdef DUMP_LIGHT
+    #define TREE_GV_PRINT_NODE(tr, file_gv, node)  tree_gv_print_node_light(tr, file_gv, node);
+#else 
+    #define TREE_GV_PRINT_NODE(tr, file_gv, node)  tree_gv_print_node(tr, file_gv, node);
+#endif
+
 #define FILENAME_HTML "./tree_log.html"
 #define POISON_NODE_ID SIZE_MAX
 #define POISON_NODE_VALUE 666 
 
 TREE_MES tree_gv_print_node(tree_t* tr, FILE* file_gv, node_t* node);
+TREE_MES tree_gv_print_node_light(tree_t* tr, FILE* file_gv, node_t* node);
 TREE_MES tree_gv_print_edges(tree_t* tr, FILE* file_gv, node_t* node);
 TREE_MES tree_verificate(tree_t* const tr, const char* file_name, const char* func_name, const int line);
 void tree_dump(tree_t* tr, TREE_MES res);
@@ -91,7 +98,7 @@ TREE_MES tree_dtor(tree_t** tr) {
     TREE_ASSERT(*tr);
 
     if ((*tr) != NULL && (*tr)->head != NULL) {
-        tree_delete((*tr), (*tr)->head);
+        tree_delete((*tr), &((*tr)->head));
         (*tr)->num_elems = 0;
         (*tr)->head = NULL;
     }
@@ -102,28 +109,20 @@ TREE_MES tree_dtor(tree_t** tr) {
 }
 
 // удаление дерева
-TREE_MES tree_delete(tree_t* tr, node_t* node) {
+TREE_MES tree_delete(tree_t* tr, node_t** node) {
     assert(tr != NULL);
     assert(node != NULL);
     // рекурсивный вызов
     for (size_t i = 0; i < TREE_BRANCH_COUNT; i++) {
-        if (node->branch_ptr[i] != NULL) {
-            tree_delete(tr, node->branch_ptr[i]);
-            node->branch_ptr[i] = NULL;
-        }
-    }
-    // освобождение полей node
-    if (node->root_ptr != NULL) {
-        for (size_t i = 0; i < TREE_BRANCH_COUNT; i++) {
-            if (node->root_ptr->branch_ptr[i] == node) {
-                node->root_ptr->branch_ptr[i] = NULL;
-            }
+        if ((*node)->branch_ptr[i] != NULL) {
+            tree_delete(tr, &((*node)->branch_ptr[i]));
         }
     }
     
-    node->root_ptr = NULL;
     // освобождение памяти node
-    free(node);
+    free(*node);
+    *node = NULL;
+    tr->num_elems -= 1;
     TREE_ASSERT(tr);
     return TREE_MES_OK;
 }
@@ -219,7 +218,7 @@ TREE_MES tree_get_graph(tree_t* tr, char* filename_img) {
         fprintf(file_gv, "edge [color=black];\n");
 
         // рисование узлов
-        tree_gv_print_node(tr, file_gv, tr->head);
+        TREE_GV_PRINT_NODE(tr, file_gv, tr->head);
         // рисование связей
         tree_gv_print_edges(tr, file_gv, tr->head);
 
@@ -324,6 +323,94 @@ TREE_MES tree_gv_print_node(tree_t* tr, FILE* file_gv, node_t* node) {
 
     return TREE_MES_OK;
 }
+
+// light dump node
+TREE_MES tree_gv_print_node_light(tree_t* tr, FILE* file_gv, node_t* node) {
+    size_t n = 0;
+    // цвет узла
+    char clr[WORD_LEN];
+    char tp[WORD_LEN];
+    char vl[WORD_LEN];
+    for (int i = 0; i < TREE_BRANCH_COUNT; i++) {
+        if (node->branch_ptr[i] == NULL) n++;
+    }
+    if (node->elem.type == TREE_NODE_T_OP) strcpy_s(clr, LINE_LEN, "#77C3D9");
+    else if (node->elem.type == TREE_NODE_T_VAR) strcpy_s(clr, LINE_LEN, "#FFA688");
+    else strcpy_s(clr, LINE_LEN, "#77E0AE");
+
+    // получение строки типа узла
+    switch(node->elem.type) {
+        case TREE_NODE_T_OP:
+            strcpy_s(tp, LINE_LEN, "diamond");
+            break;
+        case TREE_NODE_T_VAR:
+            strcpy_s(tp, LINE_LEN, "ellipse");            
+            break;
+        case TREE_NODE_T_NUM:
+            strcpy_s(tp, LINE_LEN, "Mrecord");
+            break;
+        default:
+            RETURN_ERROR(TREE_MES_NODE_T_INVAL);
+            break;
+    }
+
+    // получение значения
+    if(node->elem.type == TREE_NODE_T_OP) {
+        switch(node->elem.val.val_op) {
+            case TREE_NODE_OP_ADD:
+                strcpy_s(vl, WORD_LEN, "+");
+                break;
+            case TREE_NODE_OP_SUB:
+                strcpy_s(vl, WORD_LEN, "-");
+                break;
+            case TREE_NODE_OP_MUL:
+                strcpy_s(vl, WORD_LEN, "*");
+                break;
+            case TREE_NODE_OP_DIV:
+                strcpy_s(vl, WORD_LEN, ":");
+                break;
+            case TREE_NODE_OP_POW:
+                strcpy_s(vl, WORD_LEN, "^");
+                break;
+            case TREE_NODE_OP_COS:
+                strcpy_s(vl, WORD_LEN, "cos");
+                break;
+            case TREE_NODE_OP_SIN:
+                strcpy_s(vl, WORD_LEN, "sin");
+                break;
+            case TREE_NODE_OP_TG:
+                strcpy_s(vl, WORD_LEN, "tan");
+                break;
+            case TREE_NODE_OP_CTG:
+                strcpy_s(vl, WORD_LEN, "ctan");
+                break;
+                    
+            default:
+                RETURN_ERROR(TREE_MES_NODE_T_INVAL);
+                break;
+        }
+    } else if (node->elem.type == TREE_NODE_T_VAR) {
+        strcpy_s(vl, WORD_LEN, tr->vrs.vr[node->elem.val.val_var_id].name);
+    } else {
+        snprintf(vl, sizeof(node->elem.val.val_num), "%.6f", node->elem.val.val_num);
+    }
+
+    fprintf(file_gv, "node%p [label=\"%s\", shape=%s, fillcolor=\"%s\"];\n",
+        node,
+        vl,
+        tp,
+        clr);
+
+    for (size_t i = 0; i < TREE_BRANCH_COUNT; i++) {
+        if (node->branch_ptr[i] != NULL) {
+            tree_gv_print_node_light(tr, file_gv, node->branch_ptr[i]);
+        }
+    }
+
+
+    return TREE_MES_OK;
+}
+
 
 TREE_MES tree_gv_print_edges(tree_t* tr, FILE* file_gv, node_t* node) {
     if (node != NULL) {
