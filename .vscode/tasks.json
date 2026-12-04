@@ -8,6 +8,7 @@
             "args": [
                 "-g",// компиляция с отладочной информацией
                 "-DTREE_DEBUG",
+                "-DDUMP_LIGHT",
                 "${workspaceFolder}/main.cpp",
                 "-I./diff",
                 "./diff/diff.cpp",

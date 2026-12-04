@@ -169,6 +169,13 @@ node_t* diff_diff_recurs(diff_t* df, const node_t* const node_expr) {
             case TREE_NODE_OP_SIN:
                 new_node = MUL(df->tr_diff, COS(df->tr_diff, CL(node_expr)), DIF(df, R(node_expr)));
                 break;
+            case TREE_NODE_OP_TG:
+            tmp->elem.type = TREE_NODE_T_NUM;
+                tmp->elem.val.val_num = 1;
+                tmp->branch_ptr[0] = NULL;
+                tmp->branch_ptr[1] = NULL;
+                new_node = MUL(df->tr_diff, DIV(df->tr_diff, tmp, MUL(df->tr_diff, COS(df->tr_diff, CL(node_expr)), COS(df->tr_diff, CL(node_expr)))), DIF(df, L(node_expr)));
+                break;
             default:
                 break;
         }
