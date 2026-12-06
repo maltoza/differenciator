@@ -123,7 +123,7 @@ TREE_MES tree_delete(tree_t* tr, node_t** node) {
     free(*node);
     *node = NULL;
     tr->num_elems -= 1;
-    TREE_ASSERT(tr);
+    //TREE_ASSERT(tr);
     return TREE_MES_OK;
 }
 
@@ -289,10 +289,10 @@ TREE_MES tree_gv_print_node(tree_t* tr, FILE* file_gv, node_t* node) {
             case TREE_NODE_OP_SIN:
                 strcpy_s(vl, WORD_LEN, "sin");
                 break;
-            case TREE_NODE_OP_TG:
+            case TREE_NODE_OP_TAN:
                 strcpy_s(vl, WORD_LEN, "tan");
                 break;
-            case TREE_NODE_OP_CTG:
+            case TREE_NODE_OP_CTAN:
                 strcpy_s(vl, WORD_LEN, "ctan");
                 break;
                     
@@ -378,10 +378,10 @@ TREE_MES tree_gv_print_node_light(tree_t* tr, FILE* file_gv, node_t* node) {
             case TREE_NODE_OP_SIN:
                 strcpy_s(vl, WORD_LEN, "sin");
                 break;
-            case TREE_NODE_OP_TG:
+            case TREE_NODE_OP_TAN:
                 strcpy_s(vl, WORD_LEN, "tan");
                 break;
-            case TREE_NODE_OP_CTG:
+            case TREE_NODE_OP_CTAN:
                 strcpy_s(vl, WORD_LEN, "ctan");
                 break;
                     

@@ -39,8 +39,8 @@ typedef enum {
     TREE_NODE_OP_POW,
     TREE_NODE_OP_COS,
     TREE_NODE_OP_SIN,
-    TREE_NODE_OP_TG,
-    TREE_NODE_OP_CTG,
+    TREE_NODE_OP_TAN,
+    TREE_NODE_OP_CTAN,
 } tree_node_op;
 
 typedef union {

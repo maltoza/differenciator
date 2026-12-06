@@ -7,10 +7,11 @@
 #define CR(node_expr) copy_node(node_expr->branch_ptr[1])
 #define ADD(tr, left, right) new_node_op(tr, TREE_NODE_OP_ADD, left, right)
 #define MUL(tr, left, right) new_node_op(tr, TREE_NODE_OP_MUL, left, right)
-#define SUB(tr, left, right) new_node_op(tr, TREE_NODE_OP_MUL, left, right)
+#define SUB(tr, left, right) new_node_op(tr, TREE_NODE_OP_SUB, left, right)
 #define DIV(tr, left, right) new_node_op(tr, TREE_NODE_OP_DIV, left, right)
 #define COS(tr, left) new_node_op(tr, TREE_NODE_OP_COS, left, NULL)
 #define SIN(tr, left) new_node_op(tr, TREE_NODE_OP_SIN, left, NULL)
+#define POW(tr, left, right) new_node_op(tr, TREE_NODE_OP_POW, left, NULL)
 
 
 DIFF_MES diff_rd_recurs(diff_t* const df, FILE* const file, node_t* node, size_t br_ind);
@@ -18,6 +19,7 @@ node_t* diff_diff_recurs(diff_t* df, const node_t* const node_expr);
 DIFF_MES diff_wr_recurs(diff_t* df, FILE* file, node_t* node);
 node_t* new_node_op(tree_t* tr, tree_node_op op, node_t* left, node_t* right);
 node_t* copy_node(node_t* node);
+DIFF_MES diff_write_tree(FILE* file, tree_t* tr, node_t* node);
 
 // ctor дифференциатора
 DIFF_MES diff_ctor(diff_t** df) {
@@ -78,9 +80,9 @@ DIFF_MES diff_rd_recurs(diff_t* const df, FILE* const file, node_t* node, size_t
                     else if (!strcmp(":", buf)) val_new.val.val_op = TREE_NODE_OP_DIV;
                     else if (!strcmp("^", buf)) val_new.val.val_op = TREE_NODE_OP_POW;
                     else if (!strcmp("cos", buf)) val_new.val.val_op = TREE_NODE_OP_COS;
-                    else if (!strcmp("sin", buf)) val_new.val.val_op = TREE_NODE_OP_COS;
-                    else if (!strcmp("tan", buf)) val_new.val.val_op = TREE_NODE_OP_COS;
-                    else if (!strcmp("ctan", buf)) val_new.val.val_op = TREE_NODE_OP_COS;
+                    else if (!strcmp("sin", buf)) val_new.val.val_op = TREE_NODE_OP_SIN;
+                    else if (!strcmp("tan", buf)) val_new.val.val_op = TREE_NODE_OP_TAN;
+                    else if (!strcmp("ctan", buf)) val_new.val.val_op = TREE_NODE_OP_CTAN;
                     else RETURN_ERROR(DIFF_MES_OP_INVAL);
                     tree_insert(df->tr_expr, &val_new, node, br_ind, 0, &node_new);
                 }
@@ -167,14 +169,23 @@ node_t* diff_diff_recurs(diff_t* df, const node_t* const node_expr) {
                 new_node = MUL(df->tr_diff, MUL(df->tr_diff, tmp, SIN(df->tr_diff, CL(node_expr))), DIF(df, L(node_expr)));
                 break;
             case TREE_NODE_OP_SIN:
-                new_node = MUL(df->tr_diff, COS(df->tr_diff, CL(node_expr)), DIF(df, R(node_expr)));
+                new_node = MUL(df->tr_diff, COS(df->tr_diff, CL(node_expr)), DIF(df, L(node_expr)));
                 break;
-            case TREE_NODE_OP_TG:
-            tmp->elem.type = TREE_NODE_T_NUM;
+            case TREE_NODE_OP_TAN:
+                tmp->elem.type = TREE_NODE_T_NUM;
                 tmp->elem.val.val_num = 1;
                 tmp->branch_ptr[0] = NULL;
                 tmp->branch_ptr[1] = NULL;
                 new_node = MUL(df->tr_diff, DIV(df->tr_diff, tmp, MUL(df->tr_diff, COS(df->tr_diff, CL(node_expr)), COS(df->tr_diff, CL(node_expr)))), DIF(df, L(node_expr)));
+                break;
+            case TREE_NODE_OP_CTAN:
+                tmp->elem.type = TREE_NODE_T_NUM;
+                tmp->elem.val.val_num = 1;
+                tmp->branch_ptr[0] = NULL;
+                tmp->branch_ptr[1] = NULL;
+                new_node = MUL(df->tr_diff, DIV(df->tr_diff, tmp, MUL(df->tr_diff, SIN(df->tr_diff, CL(node_expr)), SIN(df->tr_diff, CL(node_expr)))), DIF(df, L(node_expr)));
+                break;
+            case TREE_NODE_OP_POW:
                 break;
             default:
                 break;
@@ -250,7 +261,7 @@ node_t* new_node_op(tree_t* tr, tree_node_op op, node_t* left, node_t* right) {
 
 node_t* copy_node(node_t* node) {
     if (node == NULL) return NULL;
-    node_t* new_node = (node_t*)calloc(1, sizeof(node));
+    node_t* new_node = (node_t*)calloc(1, sizeof(node_t));
     new_node->elem.type = node->elem.type;
     new_node->elem.val = node->elem.val;
     new_node->root_ptr = NULL;
@@ -266,46 +277,268 @@ node_t* copy_node(node_t* node) {
     return new_node;
 }
 
-
-/*
-
-// вывод дерева diff
-DIFF_MES diff_tree_write(diff_t* df, ) 
-
-DIFF_MES diff_tree_write_recurs(diff_t* df, node_t* node) {
-    int count = 0;
+// оптимизация дерева
+DIFF_MES diff_optimize(node_t* node) {
+    node_t* tmp;
     for (int i = 0; i < TREE_BRANCH_COUNT; i++) {
-        if (node->branch_ptr[i] != NULL) {
-            diff_diff_recurs(df, node->branch_ptr[i]);
-            if (node->branch_ptr[i]->elem.type == TREE_NODE_T_NUM 
-                || node->branch_ptr[i]->elem.type == TREE_NODE_T_VAR) count += 1;
+        if (node->branch_ptr[i] != NULL && node->branch_ptr[i]->elem.type == TREE_NODE_T_OP) {
+            diff_optimize(node->branch_ptr[i]);
         }
     }
 
-    if (count == TREE_BRANCH_COUNT) {
-        if (node->branch_ptr[0]->elem.type == TREE_NODE_T_NUM 
-            && node->branch_ptr[1]->elem.type == TREE_NODE_T_NUM) {
-                switch (node->elem.val.val_op) {
-                    case '+': 
-                        node->elem.val.val_num = 
-                            node->branch_ptr[0]->elem.val.val_num + node->branch_ptr[1]->elem.val.val_num;
-                        node->elem.type = TREE_NODE_T_NUM;
-                        tree_delete(df->tr_diff, node->branch_ptr[0]);
-                        tree_delete(df->tr_diff, node->branch_ptr[1]);
-                        break;
-                }
-            }
+    if (node->branch_ptr[0]->elem.type == TREE_NODE_T_NUM 
+        && node->branch_ptr[1]->elem.type == TREE_NODE_T_NUM) {
+        switch (node->elem.val.val_op) {
+            case TREE_NODE_OP_ADD:
+                node->elem.val.val_num = node->branch_ptr[0]->elem.val.val_num + node->branch_ptr[1]->elem.val.val_num;
+                break;
+            case TREE_NODE_OP_SUB:
+                node->elem.val.val_num = node->branch_ptr[0]->elem.val.val_num - node->branch_ptr[1]->elem.val.val_num;                
+                break;
+            case TREE_NODE_OP_MUL:
+                node->elem.val.val_num = node->branch_ptr[0]->elem.val.val_num * node->branch_ptr[1]->elem.val.val_num;
+                break;
+            case TREE_NODE_OP_DIV:
+                if (node->branch_ptr[1]->elem.val.val_num == 0) RETURN_ERROR(DIFF_MES_DIV_0);
+                node->elem.val.val_num = node->branch_ptr[0]->elem.val.val_num / node->branch_ptr[1]->elem.val.val_num;              
+                break;
+            // TODO добавить все действия
+            default:
+                break;
+        }
+        node->elem.type = TREE_NODE_T_NUM;
+        free(node->branch_ptr[0]);
+        node->branch_ptr[0] = NULL;
+        free(node->branch_ptr[1]);
+        node->branch_ptr[1] = NULL;
+        
     }
-    
+    if (node->elem.val.val_op == TREE_NODE_OP_MUL) {
+        if ((node->branch_ptr[0] != NULL && node->branch_ptr[1] != NULL)
+            &&((node->branch_ptr[0]->elem.type == TREE_NODE_T_NUM && node->branch_ptr[0]->elem.val.val_num == 0) 
+            || (node->branch_ptr[1]->elem.type == TREE_NODE_T_NUM && node->branch_ptr[1]->elem.val.val_num == 0))) {
+                node->elem.val.val_num = 0;
+                node->elem.type = TREE_NODE_T_NUM;
+                free(node->branch_ptr[0]);
+                node->branch_ptr[0] = NULL;
+                free(node->branch_ptr[1]);
+                node->branch_ptr[1] = NULL;
+        }
+        if (node->branch_ptr[0] != NULL 
+            && node->branch_ptr[0]->elem.type == TREE_NODE_T_NUM && node->branch_ptr[0]->elem.val.val_num == 1) {
+            tmp = node->branch_ptr[1];
+            node->elem.val = tmp->elem.val;
+            node->elem.type = tmp->elem.type;
+            free(node->branch_ptr[0]);
+            node->branch_ptr[0] = tmp->branch_ptr[0];
+            node->branch_ptr[1] = tmp->branch_ptr[1];
+            free(tmp);
+        }
+        if (node->branch_ptr[1] != NULL 
+            && node->branch_ptr[1]->elem.type == TREE_NODE_T_NUM && node->branch_ptr[1]->elem.val.val_num == 1) {
+            tmp = node->branch_ptr[0];
+            node->elem.val = tmp->elem.val;
+            node->elem.type = tmp->elem.type;
+            free(node->branch_ptr[1]);
+            node->branch_ptr[0] = tmp->branch_ptr[0];
+            node->branch_ptr[1] = tmp->branch_ptr[1];
+            free(tmp);
+        }
+    }
+    if (node->elem.val.val_op == TREE_NODE_OP_ADD || node->elem.val.val_op == TREE_NODE_OP_SUB) {
+        if (node->branch_ptr[0] != NULL 
+            && node->branch_ptr[0]->elem.type == TREE_NODE_T_NUM && node->branch_ptr[0]->elem.val.val_num == 0) {
+            tmp = node->branch_ptr[1];
+            node->elem.val = tmp->elem.val;
+            node->elem.type = tmp->elem.type;
+            free(node->branch_ptr[0]);
+            node->branch_ptr[0] = tmp->branch_ptr[0];
+            node->branch_ptr[1] = tmp->branch_ptr[1];
+            free(tmp);
+        }
+        if (node->branch_ptr[1] != NULL 
+            && node->branch_ptr[1]->elem.type == TREE_NODE_T_NUM && node->branch_ptr[1]->elem.val.val_num == 0) {
+            tmp = node->branch_ptr[0];
+            node->elem.val = tmp->elem.val;
+            node->elem.type = tmp->elem.type;
+            free(node->branch_ptr[1]);
+            node->branch_ptr[0] = tmp->branch_ptr[0];
+            node->branch_ptr[1] = tmp->branch_ptr[1];
+            free(tmp);
+        }
+    }
 
     return DIFF_MES_OK;
 }
- */
+
+// запись в .tex файл
+DIFF_MES diff_write_tex(diff_t* df, char* filename) {
+    FILE* file_w = fopen(filename, "w");
+    
+    fprintf(file_w, "\\documentclass{article}\n"); 
+    fprintf(file_w, "\\usepackage[T2A]{fontenc}\n");
+    fprintf(file_w, "\\usepackage[utf8x]{inputenc}\n");
+    fprintf(file_w, "\\usepackage[russian]{babel}\n"); 
+    fprintf(file_w, "\\begin{document}\n");
+    // запись дерева
+    if (df->tr_expr->head != NULL) {
+        fprintf(file_w, "\n");
+        fprintf(file_w, "Оригинальная функция:\n");
+        fprintf(file_w, "\n$$\n");
+        diff_write_tree(file_w, df->tr_expr, df->tr_expr->head);
+        fprintf(file_w, "\n$$\n");
+    }
+
+    if (df->tr_diff->head != NULL) {
+        fprintf(file_w, "\n");
+        fprintf(file_w, "Производная:\n");
+        fprintf(file_w, "\n$$\n");
+        diff_write_tree(file_w, df->tr_diff, df->tr_diff->head);
+        fprintf(file_w, "\n$$\n");
+        fprintf(file_w, "\n");
+    }
+
+    fprintf(file_w, "\\end{document}");
+
+    fclose(file_w);
+    return DIFF_MES_OK;
+}
+
+
+// рекурсивная запись дерева
+DIFF_MES diff_write_tree(FILE* file, tree_t* tr, node_t* node) {
+    if (node->elem.type == TREE_NODE_T_NUM) {
+        if (node->elem.val.val_num < 0) fprintf(file, "(");
+        fprintf(file, "%.6lg", node->elem.val.val_num);
+        if (node->elem.val.val_num < 0) fprintf(file, ")");
+        return DIFF_MES_OK;
+    }
+    if (node->elem.type == TREE_NODE_T_VAR) {
+        fprintf(file, "%s", tr->vrs.vr[node->elem.val.val_var_id]);
+        return DIFF_MES_OK;
+    }
+
+    if (node->elem.type == TREE_NODE_T_OP) {
+        switch(node->elem.val.val_op) {
+            case TREE_NODE_OP_COS:
+                fprintf(file, " \\cos");
+                break;
+            case TREE_NODE_OP_SIN:
+                fprintf(file, " \\sin");
+                break;
+            case TREE_NODE_OP_TAN:
+                fprintf(file, " \\tan");
+                break;
+            case TREE_NODE_OP_CTAN:
+                fprintf(file, " \\cot");
+                break;
+            case TREE_NODE_OP_DIV:
+                fprintf(file, " \\frac{");
+                break;
+            default:
+                break;
+        }
+    }
+
+    if (node->branch_ptr[0] != NULL) {
+        if (node->branch_ptr[0]->elem.type == TREE_NODE_T_OP 
+            && (node->branch_ptr[0]->elem.val.val_op == TREE_NODE_OP_ADD 
+            || node->branch_ptr[0]->elem.val.val_op == TREE_NODE_OP_SUB)) fprintf(file, "(");
+        diff_write_tree(file, tr, node->branch_ptr[0]);
+        if (node->branch_ptr[0]->elem.type == TREE_NODE_T_OP 
+            && (node->branch_ptr[0]->elem.val.val_op == TREE_NODE_OP_ADD 
+            || node->branch_ptr[0]->elem.val.val_op == TREE_NODE_OP_SUB)) fprintf(file, ")");
+    }
+
+    if (node->elem.type == TREE_NODE_T_OP) {
+        switch(node->elem.val.val_op) {
+            case TREE_NODE_OP_ADD:
+                fprintf(file, "+");
+                break;
+            case TREE_NODE_OP_SUB:
+                fprintf(file, "-");
+                break;
+            case TREE_NODE_OP_MUL:
+                fprintf(file, " \\cdot ");
+                break; 
+            case TREE_NODE_OP_DIV:
+                fprintf(file, "}{");
+                break;
+            default:
+                break;
+        }
+    }
+
+    if (node->branch_ptr[1] != NULL) {
+        if (node->branch_ptr[1]->elem.type == TREE_NODE_T_OP 
+            && (node->branch_ptr[1]->elem.val.val_op == TREE_NODE_OP_ADD 
+            || node->branch_ptr[1]->elem.val.val_op == TREE_NODE_OP_SUB)) fprintf(file, "(");
+        diff_write_tree(file, tr, node->branch_ptr[1]);
+        if (node->branch_ptr[1]->elem.type == TREE_NODE_T_OP 
+            && (node->branch_ptr[1]->elem.val.val_op == TREE_NODE_OP_ADD 
+            || node->branch_ptr[1]->elem.val.val_op == TREE_NODE_OP_SUB)) fprintf(file, ")");
+    }
+
+    if (node->elem.type == TREE_NODE_T_OP) {
+        switch(node->elem.val.val_op) {
+            case TREE_NODE_OP_DIV:
+                fprintf(file, "}");
+                break;
+            default:
+                break;
+        }
+    }
+
+    return DIFF_MES_OK;
+}
+
+
+// рекурсивное вычисление
+double diff_calc(tree_t* tr, node_t* node) {
+    double val1;
+    double val2;
+    double res;
+    if (node->branch_ptr[0] != NULL) val1 = diff_calc(tr, node->branch_ptr[0]);
+    if (node->branch_ptr[1] != NULL) val2 = diff_calc(tr, node->branch_ptr[1]);
+
+    if (node->elem.type == TREE_NODE_T_NUM) {
+        return node->elem.val.val_num;
+    } else if (node->elem.type == TREE_NODE_T_VAR) {
+        return tr->vrs.vr[node->elem.val.val_var_id].value;
+    } else {
+        switch (node->elem.val.val_op) {
+            case TREE_NODE_OP_ADD:
+                res = val1 + val2;
+                break;
+            case TREE_NODE_OP_SUB:
+                res = val1 - val2;
+                break;
+            case TREE_NODE_OP_MUL:
+                res = val1 * val2;
+                break;
+            case TREE_NODE_OP_DIV:
+                res = val1 / val2;
+                break;
+            case TREE_NODE_OP_COS:
+                res = cos(val1);
+                break;
+            case TREE_NODE_OP_SIN:
+                res = sin(val1);
+                break;
+            default:
+                break;
+        }
+    }
+
+    return res;
+}
+
+
 // TODO 
-// свертка
-// функции
-// define'ы
+// свертка +-
+// функции +
+// define'ы +
  // light dump +
- // выбор переменной
- // подставление значений в переменную
- // 
+ // выбор переменной +
+ // подставление значений в переменную +
+ // вывод в файл +
