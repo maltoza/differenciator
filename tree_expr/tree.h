@@ -41,6 +41,8 @@ typedef enum {
     TREE_NODE_OP_SIN,
     TREE_NODE_OP_TAN,
     TREE_NODE_OP_CTAN,
+    TREE_NODE_OP_LOG,
+    TREE_NODE_OP_LN,
 } tree_node_op;
 
 typedef union {

@@ -11,7 +11,9 @@
 #define DIV(tr, left, right) new_node_op(tr, TREE_NODE_OP_DIV, left, right)
 #define COS(tr, left) new_node_op(tr, TREE_NODE_OP_COS, left, NULL)
 #define SIN(tr, left) new_node_op(tr, TREE_NODE_OP_SIN, left, NULL)
-#define POW(tr, left, right) new_node_op(tr, TREE_NODE_OP_POW, left, NULL)
+#define LN(tr, left) new_node_op(tr, TREE_NODE_OP_LN, left, NULL)
+#define POW(tr, left, right) new_node_op(tr, TREE_NODE_OP_POW, left, right)
+#define LOG(tr, left, right) new_node_op(tr, TREE_NODE_OP_LOG, left, right)
 
 
 DIFF_MES diff_rd_recurs(diff_t* const df, FILE* const file, node_t* node, size_t br_ind);
@@ -81,8 +83,10 @@ DIFF_MES diff_rd_recurs(diff_t* const df, FILE* const file, node_t* node, size_t
                     else if (!strcmp("^", buf)) val_new.val.val_op = TREE_NODE_OP_POW;
                     else if (!strcmp("cos", buf)) val_new.val.val_op = TREE_NODE_OP_COS;
                     else if (!strcmp("sin", buf)) val_new.val.val_op = TREE_NODE_OP_SIN;
-                    else if (!strcmp("tan", buf)) val_new.val.val_op = TREE_NODE_OP_TAN;
-                    else if (!strcmp("ctan", buf)) val_new.val.val_op = TREE_NODE_OP_CTAN;
+                    else if (!strcmp("tg", buf)) val_new.val.val_op = TREE_NODE_OP_TAN;
+                    else if (!strcmp("ctg", buf)) val_new.val.val_op = TREE_NODE_OP_CTAN;
+                    else if (!strcmp("ln", buf)) val_new.val.val_op = TREE_NODE_OP_LN;
+                    else if (!strcmp("log", buf)) val_new.val.val_op = TREE_NODE_OP_LOG;
                     else RETURN_ERROR(DIFF_MES_OP_INVAL);
                     tree_insert(df->tr_expr, &val_new, node, br_ind, 0, &node_new);
                 }
@@ -185,7 +189,21 @@ node_t* diff_diff_recurs(diff_t* df, const node_t* const node_expr) {
                 tmp->branch_ptr[1] = NULL;
                 new_node = MUL(df->tr_diff, DIV(df->tr_diff, tmp, MUL(df->tr_diff, SIN(df->tr_diff, CL(node_expr)), SIN(df->tr_diff, CL(node_expr)))), DIF(df, L(node_expr)));
                 break;
-            case TREE_NODE_OP_POW:
+            case TREE_NODE_OP_LN:
+                tmp->elem.type = TREE_NODE_T_NUM;
+                tmp->elem.val.val_num = 1;
+                tmp->branch_ptr[0] = NULL;
+                tmp->branch_ptr[1] = NULL;
+                new_node = MUL(df->tr_diff, DIV(df->tr_diff, tmp, CL(node_expr)), DIF(df, L(node_expr)));
+                break;
+            case TREE_NODE_OP_LOG:
+                tmp->elem.type = TREE_NODE_T_NUM;
+                tmp->elem.val.val_num = M_E;
+                tmp->branch_ptr[0] = NULL;
+                tmp->branch_ptr[1] = NULL;
+                new_node = MUL(df->tr_diff, POW(df->tr_diff, tmp, MUL(df->tr_diff, CR(node_expr), LN(df->tr_diff, CL(node_expr)))),
+                 ADD(df->tr_diff, MUL(df->tr_diff, DIF(df, R(node_expr)), LN(df->tr_diff, CL(node_expr))),
+                MUL(df->tr_diff, CR(node_expr), DIV(df->tr_diff, DIF(df, L(node_expr)), CL(node_expr)))));
                 break;
             default:
                 break;
@@ -373,8 +391,8 @@ DIFF_MES diff_optimize(node_t* node) {
 
 // запись в .tex файл
 DIFF_MES diff_write_tex(diff_t* df, char* filename) {
+    char cmd[LINE_LEN];
     FILE* file_w = fopen(filename, "w");
-    
     fprintf(file_w, "\\documentclass{article}\n"); 
     fprintf(file_w, "\\usepackage[T2A]{fontenc}\n");
     fprintf(file_w, "\\usepackage[utf8x]{inputenc}\n");
@@ -391,13 +409,13 @@ DIFF_MES diff_write_tex(diff_t* df, char* filename) {
 
     if (df->tr_diff->head != NULL) {
         fprintf(file_w, "\n");
-        fprintf(file_w, "Производная:\n");
+        fprintf(file_w, "Производная по %s:\n", df->tr_diff->vrs.vr[df->id_diff].name);
         fprintf(file_w, "\n$$\n");
         diff_write_tree(file_w, df->tr_diff, df->tr_diff->head);
         fprintf(file_w, "\n$$\n");
         fprintf(file_w, "\n");
     }
-
+    
     fprintf(file_w, "\\end{document}");
 
     fclose(file_w);
@@ -408,9 +426,13 @@ DIFF_MES diff_write_tex(diff_t* df, char* filename) {
 // рекурсивная запись дерева
 DIFF_MES diff_write_tree(FILE* file, tree_t* tr, node_t* node) {
     if (node->elem.type == TREE_NODE_T_NUM) {
-        if (node->elem.val.val_num < 0) fprintf(file, "(");
-        fprintf(file, "%.6lg", node->elem.val.val_num);
-        if (node->elem.val.val_num < 0) fprintf(file, ")");
+        if (abs(M_E - node->elem.val.val_num) < 0.000001) {
+            fprintf(file, "e");
+        } else {
+            if (node->elem.val.val_num < 0) fprintf(file, "(");
+            fprintf(file, "%.6lg", node->elem.val.val_num);
+            if (node->elem.val.val_num < 0) fprintf(file, ")");
+        }
         return DIFF_MES_OK;
     }
     if (node->elem.type == TREE_NODE_T_VAR) {
@@ -434,6 +456,12 @@ DIFF_MES diff_write_tree(FILE* file, tree_t* tr, node_t* node) {
                 break;
             case TREE_NODE_OP_DIV:
                 fprintf(file, " \\frac{");
+                break;
+            case TREE_NODE_OP_LN:
+                fprintf(file, " \\ln{");
+                break;
+            case TREE_NODE_OP_LOG:
+                fprintf(file, " \\log_{");
                 break;
             default:
                 break;
@@ -461,7 +489,7 @@ DIFF_MES diff_write_tree(FILE* file, tree_t* tr, node_t* node) {
             case TREE_NODE_OP_MUL:
                 fprintf(file, " \\cdot ");
                 break; 
-            case TREE_NODE_OP_DIV:
+            case TREE_NODE_OP_DIV: case TREE_NODE_OP_LOG:
                 fprintf(file, "}{");
                 break;
             default:
@@ -481,7 +509,7 @@ DIFF_MES diff_write_tree(FILE* file, tree_t* tr, node_t* node) {
 
     if (node->elem.type == TREE_NODE_T_OP) {
         switch(node->elem.val.val_op) {
-            case TREE_NODE_OP_DIV:
+            case TREE_NODE_OP_DIV: case TREE_NODE_OP_LN: case TREE_NODE_OP_LOG:
                 fprintf(file, "}");
                 break;
             default:
@@ -525,6 +553,12 @@ double diff_calc(tree_t* tr, node_t* node) {
             case TREE_NODE_OP_SIN:
                 res = sin(val1);
                 break;
+            case TREE_NODE_OP_LN:
+                res = log(val1);
+                break;
+            case TREE_NODE_OP_LOG:
+                res = log(val1) / log(val2);
+                break;    
             default:
                 break;
         }

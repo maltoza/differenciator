@@ -32,20 +32,21 @@ int main() {
             }
         }
     }
-
+    
+    
     // оптимизация дерева выражения
-    //diff_optimize(df->tr_expr->head);
+    if (df->tr_expr->head->elem.type != TREE_NODE_T_NUM) diff_optimize(df->tr_expr->head);
 
     // дифференцирование
     diff_diff(df);
-
+    
     // оптимизация дерева производной
-    diff_optimize(df->tr_diff->head);
-    diff_optimize(df->tr_diff->head);
-
+    if (df->tr_diff->head->elem.type != TREE_NODE_T_NUM) diff_optimize(df->tr_diff->head);
+    
     if (df->tr_expr->vrs.count > 1) {
         while(1) {
-            printf("Do you want to count derivative with values? [Y/N]");
+            while(getchar() != '\n');
+            printf("Do you want to count derivative with values? [Y/N]\n");
             ans = getchar();
             if (toupper(ans) != 'Y' && toupper(ans) != 'N') {
                 printf("Incorrect answer.\n");
@@ -53,15 +54,19 @@ int main() {
                 break;
             }
         }
+        
     }
-
+    
     if (toupper(ans) == 'Y') {
         for (int i = 0; i < df->tr_diff->vrs.count; i++) {
             printf("Enter the value of %s: ", df->tr_diff->vrs.vr[i].name);
             scanf("%lg", &(df->tr_diff->vrs.vr[i].value));
         }
         res = diff_calc(df->tr_diff, df->tr_diff->head);
-        printf("Result: %.6lg\n", res);
+        printf("Result: %.6lg\n\n", res);
+        while(getchar() != '\n');
+        printf("Press Enter to exit\n");
+        getchar();
     }
 
 

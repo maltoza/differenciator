@@ -295,7 +295,12 @@ TREE_MES tree_gv_print_node(tree_t* tr, FILE* file_gv, node_t* node) {
             case TREE_NODE_OP_CTAN:
                 strcpy_s(vl, WORD_LEN, "ctan");
                 break;
-                    
+            case TREE_NODE_OP_LN:
+                strcpy_s(vl, WORD_LEN, "ln");
+                break;    
+            case TREE_NODE_OP_LOG:
+                strcpy_s(vl, WORD_LEN, "log");
+                break;   
             default:
                 RETURN_ERROR(TREE_MES_NODE_T_INVAL);
                 break;
@@ -384,7 +389,12 @@ TREE_MES tree_gv_print_node_light(tree_t* tr, FILE* file_gv, node_t* node) {
             case TREE_NODE_OP_CTAN:
                 strcpy_s(vl, WORD_LEN, "ctan");
                 break;
-                    
+            case TREE_NODE_OP_LN:
+                strcpy_s(vl, WORD_LEN, "ln");
+                break;      
+            case TREE_NODE_OP_LOG:
+                strcpy_s(vl, WORD_LEN, "log");
+                break;    
             default:
                 RETURN_ERROR(TREE_MES_NODE_T_INVAL);
                 break;
